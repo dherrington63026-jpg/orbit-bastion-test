@@ -3,7 +3,7 @@
 // The keys below are RevenueCat's PUBLIC app keys (appl_... for iPhone, goog_... for Android), safe to ship in the app. They stay EMPTY until David creates the RevenueCat project;
 // with no key the game says "the store is not available" and sells nothing.
 (function () {
-  var KEYS = { ios: '', android: '' };
+  var KEYS = { ios: '', android: 'goog_ZCwAHnAUhpBfxKfPhYBTrVcrfWC' };
   // game ids -> store product ids are  PRE + id  (for example orbithold_world_glacier). Same ids on Apple and Google.
   var IDS = ['bundle', 'remove_ads',
     'world_glacier', 'world_cinder', 'world_storm', 'world_gale', 'world_solspire', 'world_umbral',
@@ -12,9 +12,11 @@
   var C = window.Capacitor;
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
   var key = KEYS[C.getPlatform()];
+  if (!key) window.ABShopOff = true;   // no store key for this phone yet: the game hides every shop, price and buy button
   var RC = (C.Plugins && C.Plugins.Purchases) || (C.registerPlugin && C.registerPlugin('Purchases'));
   if (!key || !RC) return;
-  var ready = RC.configure({ apiKey: key });
+  var ready = Promise.resolve().then(function () { return RC.configure({ apiKey: key }); });
+  ready.catch(function () {});   // a failed configure must never stop the first screen from drawing
   function owned(res) {
     var ci = res && (res.customerInfo || res);
     return ((ci && ci.allPurchasedProductIdentifiers) || []).map(function (p) { return p.indexOf(PRE) === 0 ? p.slice(PRE.length) : p; })

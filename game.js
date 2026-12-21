@@ -142,6 +142,7 @@ const QUIPS = { vey: ['The dark is quieter now. It is thinking.', 'Light is only
 // OB_TESTER is set only by tester.js, which exists ONLY in the internal tester APK (never in a store build): it keeps the phone app behaving like the web test build.
 const OB_TESTER = !!window.OB_TESTER;
 const STORE_LIVE = (!OB_TESTER && !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) || /[?&]store=sim/.test(location.search);
+const SHOP_OFF = STORE_LIVE && !!window.ABShopOff;   // phone app with no store key yet: no shop, no prices, no paid worlds shown
 const QS = STORE_LIVE ? '' : location.search;
 const LPW = 10, OPEN_ALL = /[?&]unlock=1/.test(QS) || window.OB_TESTER === 'unlock';
 // tier tuning knobs: extra level difficulty, extra enemy-type variety (worlds with pools), enemy HP growth per wave
@@ -1062,7 +1063,7 @@ function endGame(win) { crumb('end ' + (win ? 'WIN' : 'LOSS') + ' wave ' + G.wav
 }
 
 /* ---------- drawing ---------- */
-const ART_V = '1793079533';
+const ART_V = '1797866067';
 const IM = {};
 ['bg_1','bg_2','bg_3','bg_4','bg_5','lane_1','lane_2','lane_3','lane_4','lane_5','p_pad','p_core','e_icebreaker','u_planet_glacier','u_mira','e_magmabreaker','bg_5','lane_5','u_bruck','p_ore','p_vent','p_shard','e_stormbreaker','u_planet_storm','u_ione','bg_6','lane_6','p_cell','e_galebreaker','u_planet_gale','u_wynn','bg_7','lane_7','p_pod','p_twister','p_portal','e_abyssbreaker','u_planet_void','u_vey','bg_9','lane_9','p_vcrystal','p_haze','e_dawnbreaker','u_planet_sol','u_solene','bg_8','lane_8','p_mote','ic_energy','ic_heart','ic_star','ic_staroff','ic_lock','ic_unlock','ic_air','ic_ground','ic_ice','ic_fire','ic_wind','ic_vent','ic_storm','ic_void','ic_light','ic_warn','ic_medal','ic_check','ic_repair','ic_strike','ic_boost','ic_prism','ic_siphon','ic_harvest','ic_up','ic_down','ic_t_pulse','ic_t_rail','ic_t_missile','ic_t_flak','ic_t_beam','ic_t_gatling','ic_t_stun','ic_arc'].concat(Object.keys(ENEMY).map(t => 'e_' + t), KINDS.filter(k => k !== 'beam' && k !== 'fire' && k !== 'gatling').flatMap(k => [1,2,3,4].map(n => 't_' + k + '_' + n)), ['pulse','rail','missile','flak','beam','fire','gatling'].flatMap(k => [1,2,3,4].map(n => 'h_' + k + '_' + n))).forEach(n => { const i = new Image(); i.src = 'art/' + n + '.webp?v=' + ART_V; IM[n] = i; });
 const spr = n => { const i = IM[n]; return i && i.complete && i.naturalWidth ? i : null; };
@@ -1546,10 +1547,11 @@ const show = id => $(id).style.display = 'flex', hide = id => $(id).style.displa
 function hideAll() { document.querySelectorAll('.ov').forEach(o => o.style.display = 'none'); }
 
 function showLevels() {
-  $('mapRank').textContent = rankOf() + (prog.call ? ' ' + prog.call : ''); $('mapSub').textContent = totalCleared() + ' / ' + WORLDS.length * LPW + ' levels · ★ ' + totalStars() + ' · ' + prog.rp + ' RP';
+  $('mapRank').textContent = rankOf() + (prog.call ? ' ' + prog.call : ''); $('mapSub').textContent = totalCleared() + ' / ' + (SHOP_OFF ? WORLDS.filter(w => !w.paid).length : WORLDS.length) * LPW + ' levels · ★ ' + totalStars() + ' · ' + prog.rp + ' RP';
   let html = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><polyline points="' + WORLDS.filter(w => !w.paid).map(w => w.pos.join(',')).join(' ') + '" fill="none" stroke="rgba(125,239,255,.35)" stroke-width=".5" stroke-dasharray="1.5 1.5"/></svg>';
   let nextDone = false;
   WORLDS.forEach((w, i) => {
+    if (SHOP_OFF && w.paid) return;
     const locked = !worldOpen(i), n = worldCleared(i), isNext = !locked && n < LPW && !nextDone; if (isNext) nextDone = true;
     html += '<button class="pl' + (locked ? ' lock' : '') + (isNext ? ' next' : '') + '" data-w="' + i + '" style="left:' + w.pos[0] + '%;top:' + w.pos[1] + '%"><img src="art/' + w.planet + '.webp?v=' + ART_V + '"><b>' + (locked ? '🔒 ' : '') + w.name + '</b><small>' + w.tag + '</small><span class="s">' + n + ' / ' + LPW + '</span>' + (w.paid ? '<em class="price">' + (owned(i) ? 'OWNED' : '$' + w.price.toFixed(2)) + '</em>' : '') + '</button>';
   });
@@ -1665,9 +1667,9 @@ HUB_TABS.push(['armory', 'Armory'], ['loadout', 'Loadout']);
 hubExtra.armory = body => {
   const medals = Object.keys(prog.medals).length, own = (def) => !def.need || medals >= def.need;
   const sw = (c) => Object.values(c).slice(0, 5).map(x => '<i style="background:' + x + '"></i>').join('');
-  let html = '<div class="hubnote">Cosmetics only. They never change how strong anything is. ' + (STORE_LIVE ? 'Each one is a small one-time purchase.' : 'In this test build you can try everything free; the prices show what they would cost later (all together $4.99). Your taps are counted so we know what people like.') + '</div><div class="hubnote"><b>Tower colours</b></div>';
-  html += Object.entries(PALS).map(([id, p]) => '<div class="node' + (prog.skin.pal === id ? ' got' : '') + '"><div class="nt"><b>' + p.n + '</b><span class="swatch">' + (id === 'default' ? 'Original colours' : sw(p.c)) + '</span><span>' + (p.price ? (STORE_LIVE ? (prog.cos && prog.cos['pal_' + id] ? 'Owned' : px('pal_' + id, '$' + p.price.toFixed(2))) : '$' + p.price.toFixed(2) + ' · free to try in test') : own(p) ? 'Unlocked' : 'Locked: ' + (p.need - medals) + ' more medals') + '</span></div><button class="buy' + (own(p) ? '' : ' no') + '" data-pal="' + id + '">' + (prog.skin.pal === id ? 'ON' : (STORE_LIVE && p.price && !(prog.cos && prog.cos['pal_' + id]) ? 'Buy' : 'Equip')) + '</button></div>').join('');
-  html += '<div class="hubnote"><b>Lane themes</b></div>' + Object.entries(LANES).map(([id, l]) => '<div class="node' + (prog.skin.lane === id ? ' got' : '') + '"><div class="nt"><b>' + l.n + '</b><span class="swatch">' + (l.hue === null ? 'Each world uses its own colour' : '<i style="background:hsl(' + l.hue + ',90%,60%)"></i>') + '</span><span>' + (l.price ? (STORE_LIVE ? (prog.cos && prog.cos['lane_' + id] ? 'Owned' : px('lane_' + id, '$' + l.price.toFixed(2))) : '$' + l.price.toFixed(2) + ' · free to try in test') : 'Unlocked') + '</span></div><button class="buy" data-lane="' + id + '">' + (prog.skin.lane === id ? 'ON' : (STORE_LIVE && l.price && !(prog.cos && prog.cos['lane_' + id]) ? 'Buy' : 'Equip')) + '</button></div>').join('');
+  let html = '<div class="hubnote">Cosmetics only. They never change how strong anything is. ' + (STORE_LIVE && !SHOP_OFF ? 'Each one is a small one-time purchase.' : 'In this test build you can try everything free; the prices show what they would cost later (all together $4.99). Your taps are counted so we know what people like.') + '</div><div class="hubnote"><b>Tower colours</b></div>';
+  html += Object.entries(PALS).filter(([id, p]) => !(SHOP_OFF && p.price)).map(([id, p]) => '<div class="node' + (prog.skin.pal === id ? ' got' : '') + '"><div class="nt"><b>' + p.n + '</b><span class="swatch">' + (id === 'default' ? 'Original colours' : sw(p.c)) + '</span><span>' + (p.price ? (STORE_LIVE ? (prog.cos && prog.cos['pal_' + id] ? 'Owned' : px('pal_' + id, '$' + p.price.toFixed(2))) : '$' + p.price.toFixed(2) + ' · free to try in test') : own(p) ? 'Unlocked' : 'Locked: ' + (p.need - medals) + ' more medals') + '</span></div><button class="buy' + (own(p) ? '' : ' no') + '" data-pal="' + id + '">' + (prog.skin.pal === id ? 'ON' : (STORE_LIVE && p.price && !(prog.cos && prog.cos['pal_' + id]) ? 'Buy' : 'Equip')) + '</button></div>').join('');
+  html += '<div class="hubnote"><b>Lane themes</b></div>' + Object.entries(LANES).filter(([id, l]) => !(SHOP_OFF && l.price)).map(([id, l]) => '<div class="node' + (prog.skin.lane === id ? ' got' : '') + '"><div class="nt"><b>' + l.n + '</b><span class="swatch">' + (l.hue === null ? 'Each world uses its own colour' : '<i style="background:hsl(' + l.hue + ',90%,60%)"></i>') + '</span><span>' + (l.price ? (STORE_LIVE ? (prog.cos && prog.cos['lane_' + id] ? 'Owned' : px('lane_' + id, '$' + l.price.toFixed(2))) : '$' + l.price.toFixed(2) + ' · free to try in test') : 'Unlocked') + '</span></div><button class="buy" data-lane="' + id + '">' + (prog.skin.lane === id ? 'ON' : (STORE_LIVE && l.price && !(prog.cos && prog.cos['lane_' + id]) ? 'Buy' : 'Equip')) + '</button></div>').join('');
   body.innerHTML = html;
   body.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => { if (b.classList.contains('no')) return; if (STORE_LIVE && PALS[b.dataset.pal].price && !(prog.cos && prog.cos['pal_' + b.dataset.pal])) { storeBuy('pal_' + b.dataset.pal).then(() => renderHub()).catch(() => {}); return; } prog.skin.pal = b.dataset.pal; if (PALS[b.dataset.pal].price) stats.cosTry++; save(); renderHub(); });
   body.querySelectorAll('[data-lane]').forEach(b => b.onclick = () => { if (STORE_LIVE && LANES[b.dataset.lane].price && !(prog.cos && prog.cos['lane_' + b.dataset.lane])) { storeBuy('lane_' + b.dataset.lane).then(() => renderHub()).catch(() => {}); return; } prog.skin.lane = b.dataset.lane; if (LANES[b.dataset.lane].price) stats.cosTry++; save(); renderHub(); });
@@ -1755,6 +1757,10 @@ $('bkRestore').onclick = () => {
 $('bkClose').onclick = () => { hide('ovBackup'); showLevels(); };
 $('sBackup').onclick = showBackup;
 $('mBackup').onclick = () => { hide('ovMenu'); showBackup(); };
+if (window.KBug) {
+  KBug.init({ game: 'Orbit Hold', version: '1.0', where: () => (CUR && G && G.running ? 'level ' + CUR.idx + ' wave ' + G.wave : 'menu'), state: () => ({ progress: prog, stats: stats }) });
+  $('mReport').onclick = () => KBug.open();
+} else $('mReport').style.display = 'none';
 
 /* ---------- input ---------- */
 cv.addEventListener('pointerdown', ev => {
@@ -1937,7 +1943,7 @@ grantTowers(); autoUI(); resize(); startLevel(0, 0, 0, true); if (!prog.call) { 
 const adsOn = () => STORE_LIVE && !!window.ABAds && window.ABAds.ready() && !prog.noads;
 function menuStore() {
   if (!STORE_LIVE) return;
-  const b = $('mUnlock'); b.style.display = (window.ABAds && window.ABAds.ready() && !prog.noads) ? 'block' : 'none'; b.textContent = 'Remove ads · ' + px('remove_ads', '$3.99');
+  const b = $('mUnlock'); b.style.display = (!SHOP_OFF && window.ABAds && window.ABAds.ready() && !prog.noads) ? 'block' : 'none'; b.textContent = 'Remove ads · ' + px('remove_ads', '$3.99');
   $('mStats').style.display = 'none';
 }
 $('eAd').onclick = () => {
@@ -1948,6 +1954,7 @@ $('eAd').onclick = () => {
     if (k === 'rp') { prog.rp += 5; save(); flash('+5 research points'); } else { ADBONUS = 60; $('eAgain').click(); setTimeout(() => { ADBONUS = 0; }, 80); }
   }).catch(() => { $('eAd').disabled = false; });
 };
+if (SHOP_OFF) { $('bkPurch').style.display = 'none'; $('mUnlock').style.display = 'none'; }
 if (STORE_LIVE) { $('mTitleNote') && ($('mTitleNote').textContent = 'All art was made with AI tools.'); storeSync(); if (window.ABAds) window.ABAds.init(); }
 // accessibility: text size and colour-blind-friendly health bars
 function a11yApply() { document.body.classList.toggle('bigtext', !!prog.big); document.body.classList.toggle('cbmode', !!prog.cb); $('mText').textContent = 'Text size: ' + (prog.big ? 'Large' : 'Normal'); $('mCb').textContent = 'Colour-blind colours: ' + (prog.cb ? 'on' : 'off'); }
@@ -1956,5 +1963,34 @@ $('mCb').onclick = () => { prog.cb = !prog.cb; save(); a11yApply(); };
 a11yApply();
 
 // privacy and support links (store requirement): inside the menu
+$('mCredits').onclick = () => { window.KCredits.open('orbit'); };
 $('mPriv').onclick = () => { window.open('https://games.kelbrasolutions.net/orbithold/privacy.html', '_blank'); };
 $('mHelp').onclick = () => { window.open('https://games.kelbrasolutions.net/orbithold/support.html', '_blank'); };
+
+/* ---------- auto save: the board you are in the middle of comes back after closing the app ---------- */
+const RUNKEY = 'orbitbastion_run_v1', RUN_SKIP = ['fx', 'parts', 'shots', 'nums', 'decals', 'waves', 'sel', 'build', 'moving', 'shDown', 'shAt'];
+function saveRun() {
+  try {
+    if (G.over || (!G.wave && !G.towers.length)) { localStorage.removeItem(RUNKEY); return; }
+    const g = {}; Object.keys(G).forEach(k => { if (!RUN_SKIP.includes(k)) g[k] = G[k]; });
+    localStorage.setItem(RUNKEY, JSON.stringify({ v: 1, lv: LV, idx: IDX, tier: TIER, daily: CUR.daily || null, g }, (k, v) => k === 'tgt' ? null : v instanceof Set ? { set: [...v] } : v));
+  } catch (e) {}
+}
+function resumeRun(r) {
+  if (!r || r.v !== 1) return false;
+  try {
+    startLevel(r.lv, r.idx, r.tier, true, r.daily ? { tw: TWISTS.find(x => x.id === r.daily.tw), sd: +r.daily.date } : null);
+    if (r.daily) CUR.daily.date = r.daily.date;
+    Object.assign(G, r.g);
+    if (G.fr && G.fr.hit) G.fr.hit = new Set(G.fr.hit.set || []);
+    G.ores.forEach(o => { if (o.zone) o.zone = G.hz.find(z => z.x === o.zone.x && z.y === o.zone.y) || o.zone; });
+    $('bSpeed').textContent = G.speed + '×'; hud(); coach(); abilityUI();
+    menuStore(); show('ovMenu'); flash('Saved game loaded');
+    return true;
+  } catch (e) { logErr('resume: ' + e.message, 'resume'); try { localStorage.removeItem(RUNKEY); } catch (e2) {} return false; }
+}
+{ let r = null; try { r = JSON.parse(localStorage.getItem(RUNKEY)); } catch (e) {}
+  if (r && prog.call && !/[?&](demo|lvl)=/.test(QS)) { hideAll(); if (!resumeRun(r)) { startLevel(0, 0, 0, true); showLevels(); } } }
+setInterval(saveRun, 1000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
+window.addEventListener('pagehide', saveRun);

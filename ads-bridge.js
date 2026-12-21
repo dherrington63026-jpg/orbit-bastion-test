@@ -4,9 +4,9 @@
 // Unit ids below are EMPTY until David creates the AdMob app. Google's public TEST ids are used when TEST is true so nothing real is shown while testing.
 (function () {
   var TEST = true;                                  // set to false only for the real store build
-  var UNITS = { ios: '', android: '' };             // real rewarded-ad unit ids (ca-app-pub-.../...)
+  var UNITS = { ios: 'ca-app-pub-5865120493583018/9386601002', android: 'ca-app-pub-5865120493583018/9055428519' };             // real rewarded-ad unit ids (ca-app-pub-.../...)
   var TEST_UNITS = { ios: 'ca-app-pub-3940256099942544/1712485313', android: 'ca-app-pub-3940256099942544/5224354917' };
-  var ENABLED = false;                              // master switch: stays false until the privacy policy lists AdMob and the store forms are updated
+  var ENABLED = true;                               // master switch: stays false until the privacy policy lists AdMob and the store forms are updated
   var C = window.Capacitor;
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
   var AdMob = (C.Plugins && C.Plugins.AdMob) || (C.registerPlugin && C.registerPlugin('AdMob'));
