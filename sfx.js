@@ -109,9 +109,10 @@ const SFX = (() => {
     theme(n) { theme = Math.max(0, Math.min(THEMES.length - 1, n | 0)); },
     boss(on) { bossOn = on; if (on && !bossTimer) bossTimer = setInterval(bossBeat, 420); if (!on && bossTimer) { clearInterval(bossTimer); bossTimer = null; } },
     get on() { return on; }, get music() { return musicOn; },
+    background(off) { if (!ac) return; if (off) ac.suspend(); else ac.resume(); },
     setOn(v) { on = v; try { localStorage.setItem('orbitbastion_sfx', v ? '1' : '0'); } catch (e) {} if (master) master.gain.value = v ? .55 : 0; },
     setMusic(v) { musicOn = v; try { localStorage.setItem('orbitbastion_music', v ? '1' : '0'); } catch (e) {} if (musicGain) musicGain.gain.value = v ? .5 : 0; }
   };
 })();
 ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => SFX.init(), { once: false, passive: true }));
-document.addEventListener('visibilitychange', () => { /* audio context resumes on next tap */ });
+document.addEventListener('visibilitychange', () => SFX.background(document.hidden));   // no music while the app is in the background

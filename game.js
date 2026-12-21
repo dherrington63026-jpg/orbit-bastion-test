@@ -1063,7 +1063,7 @@ function endGame(win) { crumb('end ' + (win ? 'WIN' : 'LOSS') + ' wave ' + G.wav
 }
 
 /* ---------- drawing ---------- */
-const ART_V = '1797866067';
+const ART_V = '1797866782';
 const IM = {};
 ['bg_1','bg_2','bg_3','bg_4','bg_5','lane_1','lane_2','lane_3','lane_4','lane_5','p_pad','p_core','e_icebreaker','u_planet_glacier','u_mira','e_magmabreaker','bg_5','lane_5','u_bruck','p_ore','p_vent','p_shard','e_stormbreaker','u_planet_storm','u_ione','bg_6','lane_6','p_cell','e_galebreaker','u_planet_gale','u_wynn','bg_7','lane_7','p_pod','p_twister','p_portal','e_abyssbreaker','u_planet_void','u_vey','bg_9','lane_9','p_vcrystal','p_haze','e_dawnbreaker','u_planet_sol','u_solene','bg_8','lane_8','p_mote','ic_energy','ic_heart','ic_star','ic_staroff','ic_lock','ic_unlock','ic_air','ic_ground','ic_ice','ic_fire','ic_wind','ic_vent','ic_storm','ic_void','ic_light','ic_warn','ic_medal','ic_check','ic_repair','ic_strike','ic_boost','ic_prism','ic_siphon','ic_harvest','ic_up','ic_down','ic_t_pulse','ic_t_rail','ic_t_missile','ic_t_flak','ic_t_beam','ic_t_gatling','ic_t_stun','ic_arc'].concat(Object.keys(ENEMY).map(t => 'e_' + t), KINDS.filter(k => k !== 'beam' && k !== 'fire' && k !== 'gatling').flatMap(k => [1,2,3,4].map(n => 't_' + k + '_' + n)), ['pulse','rail','missile','flak','beam','fire','gatling'].flatMap(k => [1,2,3,4].map(n => 'h_' + k + '_' + n))).forEach(n => { const i = new Image(); i.src = 'art/' + n + '.webp?v=' + ART_V; IM[n] = i; });
 const spr = n => { const i = IM[n]; return i && i.complete && i.naturalWidth ? i : null; };
@@ -1398,14 +1398,15 @@ function drawLaneTex(hue, time) {
 
 /* ---------- next-wave preview bar ---------- */
 let prevKey = '';
+const antiAir = () => avail().filter(k => TOWERS[k].dmg > 0 && TOWERS[k].hits.includes('air')).slice(0, 4).map(k => TOWERS[k].name);
 function waveHint(groups) {
   const types = groups.map(g => g[0]), air = types.some(t => ENEMY[t].air), ground = types.some(t => !ENEMY[t].air);
   const dmgT = G.towers.filter(t => TOWERS[t.kind].dmg > 0);
   const canAir = dmgT.some(t => TOWERS[t.kind].hits.includes('air')), canGround = dmgT.some(t => TOWERS[t.kind].hits.includes('ground'));
   const tips = [];
-  if (air && !canAir) tips.push('No tower can hit flyers yet: build Pulse, Flak, Arc or Beam');
+  if (air && !canAir) tips.push('No tower can hit flyers yet' + (antiAir().length ? ': build ' + antiAir().join(', ').replace(/, ([^,]*)$/, ' or $1') : ''));
   if (ground && !canGround) tips.push('No tower can hit ground enemies yet');
-  if (!tips.length) { const arm = types.find(t => ENEMY[t].armor >= 3 && !ENEMY[t].air), sh = types.includes('shield'), sw = types.includes('swarm'); if (arm) tips.push('Armored ' + ENEMY[arm].name + ': Rail pierces armor'); else if (sh) tips.push('Shield Walkers: Arc beats shields'); else if (sw) tips.push('Swarm: Missile and Pulse clear crowds'); }
+  if (!tips.length) { const arm = types.find(t => ENEMY[t].armor >= 3 && !ENEMY[t].air), sh = types.includes('shield'), sw = types.includes('swarm'); if (arm) tips.push('Armored ' + ENEMY[arm].name + ': Rail pierces armor'); else if (sh) tips.push(avail().includes('tesla') ? 'Shield Walkers: Arc beats shields' : 'Shield Walkers resist energy: use Rail or Missile'); else if (sw) tips.push('Swarm: Missile and Pulse clear crowds'); }
   return tips[0] || '';
 }
 function updatePreview() {
@@ -1751,7 +1752,8 @@ $('bkRestore').onclick = () => {
     const o = readBackup($('bkText').value);
     if (!bkPending) { const p = JSON.parse(o.d.orbitbastion_progress_v1), n = Object.keys(p.sc || {}).length; bkPending = o; $('bkMsg').textContent = 'Found a backup from ' + new Date(o.t).toLocaleString() + ' with ' + n + ' recorded level results and ' + (p.rp || 0) + ' research points. Press the button again to REPLACE the progress on this phone with it.'; $('bkRestore').textContent = 'Yes, replace my progress'; return; }
     BK_KEYS.forEach(k => { try { if (bkPending.d[k] !== undefined) localStorage.setItem(k, bkPending.d[k]); else localStorage.removeItem(k); } catch (e) {} });
-    $('bkMsg').textContent = 'Restored. Reloading…'; setTimeout(() => location.reload(), 600);
+    $('bkMsg').textContent = 'Restored. Reloading…'; saveRun.off = true; try { localStorage.removeItem('orbitbastion_run_v1'); } catch (e) {}   // the restored progress replaces the half-played board
+    setTimeout(() => location.reload(), 600);
   } catch (e) { bkPending = null; $('bkRestore').textContent = 'Restore from the code in the box'; $('bkMsg').textContent = e.message; }
 };
 $('bkClose').onclick = () => { hide('ovBackup'); showLevels(); };
@@ -1970,10 +1972,11 @@ $('mHelp').onclick = () => { window.open('https://games.kelbrasolutions.net/orbi
 /* ---------- auto save: the board you are in the middle of comes back after closing the app ---------- */
 const RUNKEY = 'orbitbastion_run_v1', RUN_SKIP = ['fx', 'parts', 'shots', 'nums', 'decals', 'waves', 'sel', 'build', 'moving', 'shDown', 'shAt'];
 function saveRun() {
+  if (saveRun.off) return;
   try {
     if (G.over || (!G.wave && !G.towers.length)) { localStorage.removeItem(RUNKEY); return; }
     const g = {}; Object.keys(G).forEach(k => { if (!RUN_SKIP.includes(k)) g[k] = G[k]; });
-    localStorage.setItem(RUNKEY, JSON.stringify({ v: 1, lv: LV, idx: IDX, tier: TIER, daily: CUR.daily || null, g }, (k, v) => k === 'tgt' ? null : v instanceof Set ? { set: [...v] } : v));
+    localStorage.setItem(RUNKEY, JSON.stringify({ v: 1, lv: LV, idx: IDX, tier: TIER, daily: CUR.daily || null, g }, (k, v) => k === 'tgt' ? null : v instanceof Set ? { pads: [...v].map(t => t.pad) } : v));
   } catch (e) {}
 }
 function resumeRun(r) {
@@ -1982,7 +1985,7 @@ function resumeRun(r) {
     startLevel(r.lv, r.idx, r.tier, true, r.daily ? { tw: TWISTS.find(x => x.id === r.daily.tw), sd: +r.daily.date } : null);
     if (r.daily) CUR.daily.date = r.daily.date;
     Object.assign(G, r.g);
-    if (G.fr && G.fr.hit) G.fr.hit = new Set(G.fr.hit.set || []);
+    if (G.fr && G.fr.hit) { const pads = G.fr.hit.pads || []; G.fr.hit = new Set(G.towers.filter(t => pads.includes(t.pad))); }
     G.ores.forEach(o => { if (o.zone) o.zone = G.hz.find(z => z.x === o.zone.x && z.y === o.zone.y) || o.zone; });
     $('bSpeed').textContent = G.speed + '×'; hud(); coach(); abilityUI();
     menuStore(); show('ovMenu'); flash('Saved game loaded');
